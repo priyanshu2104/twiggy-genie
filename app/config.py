@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     road_factor: float = 1.3                  # straight-line km -> road km
     rider_speed_kmph: float = 20.0
     delivery_fee: int = 0                     # flat, rupees. 0 keeps "under ₹300" == item total.
-    default_budget: int = 500
+    default_budget: int | None = None         # no default budget unless user sets one
 
     # Order-status simulator. 1.0 = real time; 10.0 = ten times faster (demo).
     sim_time_scale: float = 1.0

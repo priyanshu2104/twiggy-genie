@@ -48,12 +48,38 @@ doesn't leak usable tokens.
 
 **Integer rupees.** All dataset prices are whole rupees; integers avoid float rounding in totals.
 
-**Delivery fee is 0 (configurable).** "Under ₹300" then means the order total, with no hidden
-fee to trip the budget. Real apps add fees; the setting exists if we want one.
+**Delivery fee is 0 (configurable).** Neither `BRIEF.md` nor `data/README.md` specifies a delivery
+fee. Setting it to ₹0 keeps "under ₹300" equal to the item total, with no hidden fee to trip the
+budget. The setting exists in `app/config.py` if we want one later.
 
 **Async SQLAlchemy + psycopg 3, `prepare_threshold=None`.** FastAPI and the MCP SDK are async.
 Neon's pooled endpoint is PgBouncer in transaction mode, where server-side prepared statements
 can break, so they are disabled.
+
+## Auth, budget, and confirmation flow (phase 2)
+
+**No default budget (`profiles.budget` is nullable).** If the user (or `/api/eval/token`) does
+not provide a budget, we store `NULL` and skip the profile-budget check rather than falling back
+to ₹500. That prevents routine multi-item orders (like "chicken biryani for two", ₹550–₹800) from
+falsely tripping a synthetic default.
+
+**Two-step confirmation id instead of a `second_confirmation` boolean.** A boolean flag on
+`place_order` can be set by an LLM on the very first call without asking the user again. Instead,
+when an order exceeds ₹2,000 (`above_2000`) or the user's set profile budget (`over_budget`), the
+first `place_order(C1)` refuses to place the order, atomically consumes `C1`, and returns
+`status: "needs_reconfirmation"` with the total, reasons, and a fresh single-use confirmation id
+`C2` (bound to the same user, cart fingerprint, `max_total`, and expiry). Calling `place_order(C2)`
+places the order. One reconfirmation covers both reasons when both apply. In Genie (phase 5),
+server code will also require a new user "yes" between `C1` and `C2`.
+
+**Request-stated `max_total` replaces `profile.budget` for that order.** When a user says "under
+₹300", `preview_order(max_total=300)` enforces it as a hard cap (rejecting with `OVER_MAX_TOTAL`
+instead of issuing a confirmation id), binds `max_total` to the confirmation row, and re-checks it
+in `place_order`. The ₹2,000 high-value reconfirmation rule still applies independently.
+
+**Clock injection (`now` parameter + FastAPI `get_now` dependency).** Every time-sensitive service
+function accepts `now`, making IST opening hours, confirmation expiry, and the 5-stage order
+lifecycle simulator deterministically testable without monkeypatching `datetime`.
 
 ## Eval failures and fixes
 

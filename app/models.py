@@ -80,7 +80,7 @@ class Profile(Base):
     # Normalised allergens. May contain values outside the dataset vocabulary: those make every
     # dish fail the allergen check (we cannot verify absence), so they are allowed here on purpose.
     allergens: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default="{}")
-    budget: Mapped[int] = mapped_column(Integer, nullable=False)
+    budget: Mapped[int | None] = mapped_column(Integer, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
@@ -90,7 +90,7 @@ class Profile(Base):
     __table_args__ = (
         CheckConstraint(_in("city", CITIES), name="ck_profiles_city"),
         CheckConstraint(_in("diet", DIETS), name="ck_profiles_diet"),
-        CheckConstraint("budget > 0", name="ck_profiles_budget_positive"),
+        CheckConstraint("budget IS NULL OR budget > 0", name="ck_profiles_budget_positive"),
         CheckConstraint("lat BETWEEN -90 AND 90 AND lng BETWEEN -180 AND 180", name="ck_profiles_latlng"),
     )
 
@@ -233,6 +233,10 @@ class OrderConfirmation(Base):
     eta_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     second_confirmation_reasons: Mapped[list[str]] = mapped_column(
         ARRAY(Text), nullable=False, server_default="{}"
+    )
+    is_reconfirmation: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
+    parent_confirmation_id: Mapped[str | None] = mapped_column(
+        ForeignKey("order_confirmations.id", name="fk_order_confirmations_parent"), nullable=True
     )
     max_total: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = _now()
