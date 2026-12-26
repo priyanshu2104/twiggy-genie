@@ -252,6 +252,7 @@ def create_mcp_server(
         name="add_to_cart",
         description=(
             "Add a dish (by dish_id, e.g. 'D0001') to the authenticated user's cart. "
+            "To swap one dish in a multi-item cart without losing other items, pass remove_dish_id=<old_dish_id>. "
             "Server code enforces diet, allergen, open-restaurant (IST), and single-restaurant cart rules."
         ),
         structured_output=True,
@@ -260,7 +261,11 @@ def create_mcp_server(
         ctx: Context,
         dish_id: Annotated[str, Field(description="Dish ID, e.g. 'D0001'.")],
         quantity: Annotated[int, Field(ge=1, le=50, description="Quantity to add (1-50).")] = 1,
-        replace_cart: Annotated[bool, Field(description="If true, clear existing items when switching restaurants.")] = False,
+        replace_cart: Annotated[bool, Field(description="If true, clear all existing items when switching restaurants.")] = False,
+        remove_dish_id: Annotated[
+            str | None,
+            Field(description="Optional existing dish_id to remove atomically while keeping all other cart items."),
+        ] = None,
     ) -> CartOutput:
         data = await _run(
             ctx,
@@ -270,6 +275,7 @@ def create_mcp_server(
                 dish_id=dish_id,
                 quantity=quantity,
                 replace_cart=replace_cart,
+                remove_dish_id=remove_dish_id,
                 settings=cfg,
                 now=now,
             ),

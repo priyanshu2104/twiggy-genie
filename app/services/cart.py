@@ -87,6 +87,7 @@ async def _serialize_cart(
                 "line_total": ci.dish.price * ci.quantity,
                 "veg_type": ci.dish.veg_type,
                 "jain_friendly": ci.dish.jain_friendly,
+                "spice_level": ci.dish.spice_level,
                 "allergens": list(ci.dish.allergens),
                 "prep_minutes": ci.dish.prep_minutes,
             }
@@ -121,6 +122,7 @@ async def add_to_cart(
     dish_id: str,
     quantity: int = 1,
     replace_cart: bool = False,
+    remove_dish_id: str | None = None,
     settings: Settings | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
@@ -161,18 +163,25 @@ async def add_to_cart(
 
     cart = await _get_or_create_cart(session, profile.user_id)
 
-    # 3. Single-restaurant cart enforcement (and explicit replace_cart clears even same restaurant,
-    #    supporting dish swaps via the 8-tool MCP surface).
+    # 3. Single-restaurant cart enforcement, optional whole-cart replace, or single-item swap.
     if replace_cart and cart.items:
         cart.items.clear()
         await session.flush()
-    elif cart.restaurant_id is not None and cart.restaurant_id != restaurant.id and cart.items:
-        raise ConflictError(
-            f"Your cart already has items from restaurant {cart.restaurant_id}. "
-            "Clear your cart or pass replace_cart=true to switch restaurants.",
-            code="DIFFERENT_RESTAURANT",
-            details={"current_restaurant_id": cart.restaurant_id, "new_restaurant_id": restaurant.id},
-        )
+    else:
+        if remove_dish_id:
+            to_remove = next((ci for ci in cart.items if ci.dish_id == remove_dish_id), None)
+            if to_remove is not None:
+                cart.items.remove(to_remove)
+                await session.flush()
+                if not cart.items:
+                    cart.restaurant_id = None
+        if cart.restaurant_id is not None and cart.restaurant_id != restaurant.id and cart.items:
+            raise ConflictError(
+                f"Your cart already has items from restaurant {cart.restaurant_id}. "
+                "Clear your cart or pass replace_cart=true to switch restaurants.",
+                code="DIFFERENT_RESTAURANT",
+                details={"current_restaurant_id": cart.restaurant_id, "new_restaurant_id": restaurant.id},
+            )
 
     cart.restaurant_id = restaurant.id
     existing = next((ci for ci in cart.items if ci.dish_id == dish.id), None)

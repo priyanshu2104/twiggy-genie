@@ -59,7 +59,11 @@ class AddToCartArgs(BaseModel):
     quantity: int = Field(default=1, ge=1, le=50, description="Quantity to add (1-50).")
     replace_cart: bool = Field(
         default=False,
-        description="If true, clear existing cart items first (use when switching restaurants or swapping dishes).",
+        description="If true, clear all existing cart items first (ONLY use when switching restaurants).",
+    )
+    remove_dish_id: str | None = Field(
+        default=None,
+        description="Optional dish_id already in the cart to swap out while preserving all other cart items and quantities.",
     )
 
 
@@ -217,8 +221,8 @@ async def open_mcp_tools(
                     ),
                     _make_tool(
                         "add_to_cart",
-                        "Add a dish to the cart by dish_id and quantity. Set replace_cart=true to swap dishes "
-                        "or switch restaurants cleanly.",
+                        "Add a dish to the cart by dish_id and quantity. To swap one dish while keeping other cart items "
+                        "and quantities intact, pass remove_dish_id=<old_dish_id> (do NOT use replace_cart=true for swaps).",
                         AddToCartArgs,
                     ),
                     _make_tool("view_cart", "View the user's current cart, items, total, and ETA.", ViewCartArgs),

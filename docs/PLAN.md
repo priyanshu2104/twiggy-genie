@@ -46,7 +46,7 @@ that layer, so no entry point can skip one.
 3. ~~MCP server at `/mcp` (official Python SDK, Streamable HTTP), verified with MCP Inspector~~ (done)
 4. ~~Guardrail test suite: allergen, diet, budget, injection, expired/reused confirmation, cross-user~~ (done)
 5. ~~LangGraph agent + React UI (signup, login, profile, streaming chat, tool trace, live cart)~~ (done)
-6. Eval script over ≥ 25 intents: task success, violations, avg tool calls, latency, cost
+6. ~~Eval script over ≥ 25 intents: task success, violations, avg tool calls, latency, cost~~ (done — Run 1 baseline)
 7. Public GitHub repo, Render deploy, live end-to-end retest
 8. README, ARCHITECTURE.md, DECISIONS.md
 

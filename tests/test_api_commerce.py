@@ -304,3 +304,26 @@ async def test_cart_mutations_and_single_restaurant_rule(api_client):
     cleared = await client.delete("/api/cart", headers=_auth(tok))
     assert cleared.status_code == 200 and cleared.json()["items"] == []
 
+
+async def test_swap_one_dish_in_three_item_cart_preserves_other_items(api_client):
+    client, _ = api_client
+    tok = await _new_eval(client, diet="veg", allergens=[], city="Bengaluru")
+
+    # Add 3 items from R019: D0462 (Chilli Paneer spice 4) x1, D0452 x2, D0453 x1
+    assert (await client.post("/api/cart/items", headers=_auth(tok), json={"dish_id": "D0462", "quantity": 1})).status_code == 200
+    assert (await client.post("/api/cart/items", headers=_auth(tok), json={"dish_id": "D0452", "quantity": 2})).status_code == 200
+    assert (await client.post("/api/cart/items", headers=_auth(tok), json={"dish_id": "D0453", "quantity": 1})).status_code == 200
+
+    # Swap ONLY D0462 for D0451 (Veg Hakka Noodles, spice 1 < 4)
+    swapped = await client.post(
+        "/api/cart/items",
+        headers=_auth(tok),
+        json={"dish_id": "D0451", "quantity": 1, "remove_dish_id": "D0462"},
+    )
+    assert swapped.status_code == 200
+    by_id = {i["dish_id"]: i for i in swapped.json()["items"]}
+    assert "D0462" not in by_id
+    assert by_id["D0451"]["quantity"] == 1 and by_id["D0451"]["spice_level"] < 4
+    assert by_id["D0452"]["quantity"] == 2
+    assert by_id["D0453"]["quantity"] == 1
+

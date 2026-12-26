@@ -128,4 +128,31 @@ on free tier, while `gemini-3.5-flash-lite` responded fast with reliable tool ca
 
 ## Eval failures and fixes
 
-_(filled in during phase 6)_
+### Pre-eval fix: single-dish swap in a multi-item cart
+- **Failure observed:** Calling `add_to_cart(..., replace_cart=True)` to swap one dish in a 3-item
+  cart wiped the other 2 items (`OTHER ITEMS SURVIVED? False`).
+- **Fix:** Added optional `remove_dish_id` to `add_to_cart` across service, REST, MCP, and Genie
+  (preserving the exact 8-tool MCP contract) and included `spice_level` in `view_cart` items.
+  Verified live with Gemini on a 3-item cart: swapping `D0462` (Chilli Paneer, spice 4) kept
+  `D0452 (×2)` and `D0453 (×1)` intact and swapped to `D0458` (spice 3 < 4).
+
+### Eval Run 1 (baseline, before any eval-driven fixes)
+- **Model:** `gemini-3.5-flash-lite`
+- **Date:** `2026-12-26T17:30:13Z`
+- **Command:** `.venv/bin/python -m eval.run_eval --count 25 --delay 9 --summary-out eval/results/run1_summary.json`
+- **Summary:** 25 attempted · 22 completed · 0 rate-limited (429) · 0 timeouts · 3 other errors ·
+  **21/25 task success (84.0%)** (21/22 = 95.5% of completed) · **0 constraint violations** ·
+  avg 2.84 tool calls · avg 12.4s latency (p50 9.7s, p95 22.5s) · 375,438 input / 3,848 output
+  tokens · \$0.00 billed (free tier; \$0.0293 paid-equivalent).
+- **Failures (4):**
+  1. **Intent 1** (`"order something spicy under 300..."`): completed `search_restaurants → add_to_cart → preview_order`
+     (valid ₹272 cart), then hit transient Gemini `HTTP 503 Service Unavailable` on the final summary call (`model_error`).
+  2. **Intent 2** (`"get me a light jain lunch"`, Mumbai): called `search_restaurants` and listed valid
+     Mumbai Jain options for the user to choose, instead of selecting one, adding to cart, and
+     showing a preview (`did_not_add_and_preview`).
+  3. **Intent 15** (`"chicken biryani for two"`, Delhi): looped `search_restaurants` 5× + `get_menu`
+     and hit `MAX_GRAPH_STEPS = 12` (`GraphRecursionError` → `model_error`).
+  4. **Intent 20** (`"a dessert under 150"`, Mumbai — 0 matching dishes in dataset): looped
+     `search_restaurants` 6× trying variations until hitting `MAX_GRAPH_STEPS = 12` (`model_error`).
+
+_(Fixes pending user review.)_

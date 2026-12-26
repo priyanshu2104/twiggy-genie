@@ -280,6 +280,7 @@ async def add_to_cart_route(
         dish_id=body.dish_id,
         quantity=body.quantity,
         replace_cart=body.replace_cart,
+        remove_dish_id=body.remove_dish_id,
         now=now,
     )
 

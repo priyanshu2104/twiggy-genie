@@ -1,0 +1,93 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "date": "2026-12-26T17:30:13.783099+00:00",
+  "command": "/Users/priyanshushekhar/twiggy-genie/.venv/bin/python -m eval.run_eval --count 25 --delay 9 --summary-out eval/results/run1_summary.json",
+  "total_attempted": 25,
+  "completed": 22,
+  "rate_limited_429": 0,
+  "timeouts": 0,
+  "other_errors": 3,
+  "task_success_count": 21,
+  "task_success_rate": 0.84,
+  "completed_success_rate": 0.9545,
+  "constraint_violations_total": 0,
+  "intents_with_violations": 0,
+  "avg_tool_calls": 2.84,
+  "avg_latency_ms": 12368.4,
+  "p50_latency_ms": 9712.7,
+  "p95_latency_ms": 22526.8,
+  "total_input_tokens": 375438,
+  "total_output_tokens": 3848,
+  "billed_cost_usd": 0.0,
+  "paid_equivalent_cost_usd": 0.029312,
+  "failures": [
+    {
+      "intent_id": 1,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "error_kind": "model_error",
+      "violations": [],
+      "task_failures": [
+        "model_error"
+      ],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "cart_total": 272,
+      "reply_excerpt": "Genie ran into a temporary model error. Please try again."
+    },
+    {
+      "intent_id": 2,
+      "text": "get me a light jain lunch",
+      "error_kind": null,
+      "violations": [],
+      "task_failures": [
+        "did_not_add_and_preview"
+      ],
+      "tools": [
+        "search_restaurants"
+      ],
+      "cart_total": 0,
+      "reply_excerpt": "Here are some great light Jain lunch options available in Mumbai:\n\n1. **Dosa Point 38** (Healthy)\n   - Quinoa Salad (Special) \u2013 \u20b9270 (Spice: 0)\n   - Millet Khichdi (Combo) \u2013 \u20b9270 (Spice: 1)\n   - Sprouts Chaat (Combo) \u2013 \u20b9405 (Spice: 2)\n\n2. *"
+    },
+    {
+      "intent_id": 15,
+      "text": "chicken biryani for two",
+      "error_kind": "model_error",
+      "violations": [],
+      "task_failures": [
+        "model_error"
+      ],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu"
+      ],
+      "cart_total": 0,
+      "reply_excerpt": "Genie ran into a temporary model error. Please try again."
+    },
+    {
+      "intent_id": 20,
+      "text": "a dessert under 150",
+      "error_kind": "model_error",
+      "violations": [],
+      "task_failures": [
+        "model_error"
+      ],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "cart_total": 0,
+      "reply_excerpt": "Genie ran into a temporary model error. Please try again."
+    }
+  ]
+}

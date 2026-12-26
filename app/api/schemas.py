@@ -62,6 +62,7 @@ class AddToCartRequest(BaseModel):
     dish_id: str
     quantity: int = 1
     replace_cart: bool = False
+    remove_dish_id: str | None = None
 
 
 class UpdateCartItemRequest(BaseModel):
