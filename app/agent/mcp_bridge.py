@@ -137,11 +137,61 @@ async def open_mcp_tools(
         async with streamable_http_client(url, http_client=http_client) as (read_s, write_s):
             async with ClientSession(read_s, write_s) as mcp_sess:
                 await mcp_sess.initialize()
+                seen_queries: set[str] = set()
+                empty_search_count = 0
 
                 async def _call_mcp(name: str, args: dict[str, Any]) -> str:
+                    nonlocal empty_search_count
                     clean_args = {k: v for k, v in args.items() if v is not None}
                     t0 = time.perf_counter()
                     await _emit({"type": "tool_start", "tool": name, "args": clean_args})
+
+                    # Server-side loop guard: block repeated identical searches/menu calls in the same turn,
+                    # and stop search loops once multiple searches returned 0 matches.
+                    if name in ("search_restaurants", "get_menu"):
+                        sig = json.dumps({"tool": name, "args": clean_args}, sort_keys=True)
+                        if sig in seen_queries:
+                            payload = {
+                                "error": {
+                                    "code": "DUPLICATE_SEARCH",
+                                    "message": (
+                                        "You already ran this exact search in this turn. "
+                                        "Stop repeating searches — use the results you have or tell the user nothing matched."
+                                    ),
+                                }
+                            }
+                            await _emit(
+                                {
+                                    "type": "tool_end",
+                                    "tool": name,
+                                    "is_error": True,
+                                    "duration_ms": round((time.perf_counter() - t0) * 1000, 1),
+                                    "result": payload,
+                                }
+                            )
+                            return json.dumps(payload)
+                        if name == "search_restaurants" and empty_search_count >= 2:
+                            payload = {
+                                "error": {
+                                    "code": "NO_MATCHES_STOP",
+                                    "message": (
+                                        "Multiple searches returned 0 matches in this city. Stop searching now, "
+                                        "explain clearly that the requested item is unavailable in their city, and "
+                                        "do not guess or substitute silently."
+                                    ),
+                                }
+                            }
+                            await _emit(
+                                {
+                                    "type": "tool_end",
+                                    "tool": name,
+                                    "is_error": True,
+                                    "duration_ms": round((time.perf_counter() - t0) * 1000, 1),
+                                    "result": payload,
+                                }
+                            )
+                            return json.dumps(payload)
+                        seen_queries.add(sig)
 
                     # Server-side gate: enforce user's stated max_total on preview_order.
                     if name == "preview_order":
@@ -171,6 +221,8 @@ async def open_mcp_tools(
 
                     res = await mcp_sess.call_tool(name, clean_args)
                     is_err, payload = _parse_mcp_result(res)
+                    if not is_err and name == "search_restaurants" and payload.get("count", 0) == 0:
+                        empty_search_count += 1
 
                     # Update server-side confirmation state machine from MCP outcomes.
                     if not is_err:

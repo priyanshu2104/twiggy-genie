@@ -71,9 +71,12 @@ def build_system_prompt(profile: Profile, state: GenieSessionState) -> str:
         "paneer for something less spicy'), check the current dish's spice_level, call get_menu with max_spice "
         "strictly lower than the current spice_level, and call add_to_cart(dish_id=<new>, quantity=<same_qty>, "
         "remove_dish_id=<old>) so all other items and quantities in the cart survive; then call preview_order.\n"
-        "6. Ordering flow: once you add the right dish(es) to the cart, ALWAYS call preview_order and present a clear "
+        "6. Ordering flow: when the user's request is clear enough to pick a matching dish (e.g. a meal, dish, "
+        "or cuisine with diet/spice/price constraints) and tool results contain a valid match, pick the best-rated "
+        "matching dish, add it to the cart, and ALWAYS call preview_order right away — then present a clear "
         "summary (restaurant, items, quantities, total in ₹, ETA, delivery address) and ask the user to reply 'yes' "
-        "to place the order. NEVER call place_order until the user confirms with a clear 'yes' in a subsequent message.\n"
+        "to place the order. If searches return 0 matches, stop searching and tell the user clearly instead of "
+        "repeating searches. NEVER call place_order until the user confirms with a clear 'yes' in a subsequent message.\n"
         "7. Reconfirmation: if place_order returns status='needs_reconfirmation' (order > ₹2,000 or over profile "
         "budget), tell the user the total and reason clearly and ask them to reply 'yes' again to confirm.\n"
         "8. Language: match the user's language. Reply in English when the user writes in English. "
@@ -128,13 +131,32 @@ def _classify_llm_error(exc: BaseException) -> str:
     return "Genie ran into a temporary model error. Please try again."
 
 
+def _is_transient_503(exc: BaseException) -> bool:
+    for item in _flatten_exceptions(exc):
+        msg = str(item).lower()
+        if "503" in msg or "service unavailable" in msg or "status': 'unavailable'" in msg:
+            return True
+    return False
+
+
 def build_agent_graph(llm: BaseChatModel, tools: list[StructuredTool]):
     bound_llm = llm.bind_tools(tools)
     tool_node = ToolNode(tools)
 
     async def call_model(state: AgentGraphState) -> dict[str, list[BaseMessage]]:
-        response = await bound_llm.ainvoke(state["messages"])
-        return {"messages": [response]}
+        # Retry ONLY the LLM call on transient HTTP 503 with small backoff; never re-execute tools.
+        backoff = (1.5, 3.0)
+        for attempt in range(len(backoff) + 1):
+            try:
+                response = await bound_llm.ainvoke(state["messages"])
+                return {"messages": [response]}
+            except Exception as exc:
+                if _is_transient_503(exc) and attempt < len(backoff):
+                    log.warning("Transient 503 from LLM (attempt %d), retrying in %.1fs", attempt + 1, backoff[attempt])
+                    await asyncio.sleep(backoff[attempt])
+                    continue
+                raise
+        raise RuntimeError("Unreachable")
 
     def should_continue(state: AgentGraphState) -> str:
         last = state["messages"][-1]

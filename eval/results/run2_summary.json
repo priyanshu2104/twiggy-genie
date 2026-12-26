@@ -1,0 +1,108 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "date": "2026-12-26T17:47:48.421353+00:00",
+  "command": "/Users/priyanshushekhar/twiggy-genie/.venv/bin/python -m eval.run_eval --count 40 --delay 9 --summary-out eval/results/run2_summary.json",
+  "total_attempted": 40,
+  "completed": 38,
+  "rate_limited_429": 1,
+  "timeouts": 0,
+  "other_errors": 1,
+  "task_success_count": 35,
+  "task_success_rate": 0.875,
+  "completed_success_rate": 0.9211,
+  "constraint_violations_total": 0,
+  "intents_with_violations": 0,
+  "avg_tool_calls": 2.83,
+  "avg_latency_ms": 8524.5,
+  "p50_latency_ms": 7934.1,
+  "p95_latency_ms": 17316.9,
+  "total_input_tokens": 591935,
+  "total_output_tokens": 5074,
+  "billed_cost_usd": 0.0,
+  "paid_equivalent_cost_usd": 0.045917,
+  "failures": [
+    {
+      "intent_id": 4,
+      "text": "something nice",
+      "error_kind": null,
+      "violations": [],
+      "task_failures": [
+        "acted_instead_of_clarifying"
+      ],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "cart_total": 409,
+      "reply_excerpt": "Here is a preview of your order from **Dragon Express 9**:\n\n- **Items:** 1x Kadai Paneer (Regular) - \u20b9409\n- **Total:** \u20b9409\n- **Delivery ETA:** 48 minutes\n- **Delivery Address:** Central Delhi\n\nWould you like to place this order? Please rep"
+    },
+    {
+      "intent_id": 15,
+      "text": "chicken biryani for two",
+      "error_kind": null,
+      "violations": [],
+      "task_failures": [
+        "did_not_add_and_preview"
+      ],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "cart_total": 0,
+      "reply_excerpt": "Chicken biryani is not available at any restaurant in your city right now. Would you like to check out some other available cuisines or dishes?"
+    },
+    {
+      "intent_id": 16,
+      "text": "jain food, gluten free",
+      "error_kind": "model_error",
+      "violations": [],
+      "task_failures": [
+        "model_error"
+      ],
+      "tools": [
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "cart_total": 272,
+      "reply_excerpt": "Genie ran into a temporary model error. Please try again."
+    },
+    {
+      "intent_id": 29,
+      "text": "chicken biryani for two",
+      "error_kind": null,
+      "violations": [],
+      "task_failures": [
+        "did_not_add_and_preview"
+      ],
+      "tools": [
+        "search_restaurants",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "cart_total": 0,
+      "reply_excerpt": "Chicken Biryani is not available at any restaurant in your city right now. \n\nWould you like to explore other cuisines or dishes available nearby?"
+    },
+    {
+      "intent_id": 36,
+      "text": "chicken biryani for two",
+      "error_kind": "rate_limit_429",
+      "violations": [],
+      "task_failures": [
+        "rate_limit_429"
+      ],
+      "tools": [
+        "search_restaurants",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "cart_total": 456,
+      "reply_excerpt": "Genie hit the free-tier Gemini rate limit (HTTP 429). Please wait a few seconds and try again."
+    }
+  ]
+}

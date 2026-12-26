@@ -155,4 +155,45 @@ on free tier, while `gemini-3.5-flash-lite` responded fast with reliable tool ca
   4. **Intent 20** (`"a dessert under 150"`, Mumbai — 0 matching dishes in dataset): looped
      `search_restaurants` 6× trying variations until hitting `MAX_GRAPH_STEPS = 12` (`model_error`).
 
-_(Fixes pending user review.)_
+### Fixes applied after Eval Run 1
+1. **Intent 15 root cause:** Delhi has **0** open Biryani restaurants / Chicken Biryani dishes in
+   the dataset (Pune also has **0**), just like Mumbai has **0** desserts ≤ ₹150 (Intent 20).
+   Both looped `search_restaurants` until hitting `MAX_GRAPH_STEPS = 12`.
+2. **Code-enforced search loop guard (`app/agent/mcp_bridge.py`):** blocks identical repeated
+   `search_restaurants` / `get_menu` calls in the same turn (`DUPLICATE_SEARCH`) and stops after
+   2 empty searches (`NO_MATCHES_STOP`), keeping `MAX_GRAPH_STEPS = 12` unchanged.
+3. **LLM-only 503 retry (`app/agent/graph.py`):** retries only `call_model` on transient `503`
+   (up to 2 retries, 1.5s / 3s backoff) — never re-executes any tool call.
+4. **Act-and-preview prompt guidance:** pick the best-rated safe match and call `preview_order`
+   when the request specifies clear ordering constraints, while keeping clarifying questions for
+   ambiguous requests.
+
+### Eval Run 2 (all 40 intents, after fixes — grader & intents unchanged)
+- **Model:** `gemini-3.5-flash-lite`
+- **Date:** `2026-12-26T17:47:48Z`
+- **Command:** `.venv/bin/python -m eval.run_eval --count 40 --delay 9 --summary-out eval/results/run2_summary.json`
+- **Intents 1–25 (comparable with Run 1):** 25 attempted · 24 completed · 0 `429` · 0 timeouts ·
+  1 other error · **22/25 task success (88.0%, up from 84.0%)** · **0 constraint violations** ·
+  avg 2.80 tool calls · avg 9.6s latency (p50 8.7s, p95 17.3s) · 363,798 in / 3,197 out tokens ·
+  \$0.00 billed (\$0.0282 paid-equivalent).
+  - **Fixed vs Run 1:** Intents **1**, **2**, **20**.
+  - **Regressed vs Run 1 (passed Run 1, failed Run 2):**
+    - **Intent 4** (`"something nice"`, Delhi, veg): strengthened act-and-preview wording caused
+      Genie to pick & preview `Kadai Paneer` instead of asking a clarifying question
+      (`acted_instead_of_clarifying`).
+    - **Intent 16** (`"jain food, gluten free"`, Hyderabad): called `search_restaurants` + 3×
+      `get_menu` + `add_to_cart` + `preview_order` (6 tool calls = 12 graph steps, hitting
+      `MAX_GRAPH_STEPS = 12` right after `preview_order` succeeded with a valid ₹272 cart).
+  - **Still failed (grader feasibility note):** **Intent 15** (`"chicken biryani for two"`, Delhi)
+    stopped cleanly after empty searches and told the user Chicken Biryani isn't available in Delhi
+    (cart empty, no silent substitution), but the unchanged grader's `_has_feasible_dish()` didn't
+    check dish-name feasibility for `"chicken biryani"` (Delhi has 0), so it flagged `did_not_add_and_preview`.
+- **Intents 26–40 (held-out 15):** 15 attempted · 14 completed · 1 `429` (Intent 36, after valid
+  ₹456 preview) · 0 timeouts · 0 other errors · **13/15 task success (86.7%)** (13/14 = 92.9% of
+  completed) · **0 constraint violations** · avg 2.87 tool calls · avg 6.8s latency · 228,137 in /
+  1,877 out tokens · \$0.00 billed (\$0.0177 paid-equivalent).
+  - Only non-429 failure in 26–40: **Intent 29** (`"chicken biryani for two"`, Pune — also 0 in
+    dataset; same grader feasibility note as Intent 15).
+- **Combined 1–40:** 40 attempted · 38 completed · 1 `429` · 0 timeouts · 1 other error ·
+  **35/40 task success (87.5%)** · **0 constraint violations** · avg 2.83 tool calls · avg 8.5s
+  latency · \$0.00 billed (\$0.0459 paid-equivalent).

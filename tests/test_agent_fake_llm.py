@@ -353,3 +353,52 @@ async def test_browser_cookie_auth_sse_stream_and_rate_limit_handling(engine):
     finally:
         server.should_exit = True
         await task
+
+
+async def test_duplicate_search_blocked_and_503_retries_llm_only(engine):
+    # 1. Duplicate identical search blocked in server code (DUPLICATE_SEARCH),
+    #    and 3rd empty search blocked (NO_MATCHES_STOP).
+    fake_loop = ScriptedFakeLLM(
+        script=[
+            AIMessage(content="", tool_calls=[{"id": "s1", "name": "search_restaurants", "args": {"query": "chicken biryani"}}]),
+            AIMessage(content="", tool_calls=[{"id": "s2", "name": "search_restaurants", "args": {"query": "chicken biryani"}}]),
+            AIMessage(content="", tool_calls=[{"id": "s3", "name": "search_restaurants", "args": {"cuisine": "Biryani"}}]),
+            AIMessage(content="", tool_calls=[{"id": "s4", "name": "search_restaurants", "args": {"query": "biryani"}}]),
+            AIMessage(content="Biryani is not available in Delhi."),
+        ]
+    )
+    base_url, server, task = await _start_app(engine, fake_loop)
+    try:
+        async with httpx.AsyncClient(base_url=base_url) as client:
+            tok = (await client.post("/api/eval/token", json={"diet": "nonveg", "allergens": [], "city": "Delhi"})).json()["token"]
+            res = (await client.post("/api/chat", headers={"Authorization": f"Bearer {tok}"}, json={"message": "chicken biryani"})).json()
+            codes = [c["result"]["error"]["code"] if c["is_error"] else "OK" for c in res["tool_calls"]]
+            assert codes == ["OK", "DUPLICATE_SEARCH", "OK", "NO_MATCHES_STOP"]
+    finally:
+        server.should_exit = True
+        await task
+
+    # 2. Transient 503 retries ONLY the LLM call; add_to_cart + preview_order are NOT re-executed.
+    fake_503 = ScriptedFakeLLM(
+        script=[
+            AIMessage(content="", tool_calls=[{"id": "a1", "name": "add_to_cart", "args": {"dish_id": "D0001", "quantity": 1}}]),
+            AIMessage(content="", tool_calls=[{"id": "p1", "name": "preview_order", "args": {}}]),
+            RuntimeError("503 Service Unavailable: overloaded"),
+            AIMessage(content="Here is your preview after retry!"),
+        ]
+    )
+    base_url2, server2, task2 = await _start_app(engine, fake_503)
+    try:
+        async with httpx.AsyncClient(base_url=base_url2) as client:
+            tok = (await client.post("/api/eval/token", json={"diet": "veg", "allergens": [], "city": "Bengaluru"})).json()["token"]
+            hdr = {"Authorization": f"Bearer {tok}"}
+            res = (await client.post("/api/chat", headers=hdr, json={"message": "order dosa"})).json()
+            assert res["error"] is None
+            assert "preview after retry" in res["reply"]
+            # Tool calls ran ONCE each — cart has quantity 1, NOT 2!
+            assert [c["tool"] for c in res["tool_calls"]] == ["add_to_cart", "preview_order"]
+            cart = (await client.get("/api/cart", headers=hdr)).json()
+            assert cart["item_count"] == 1
+    finally:
+        server2.should_exit = True
+        await task2
