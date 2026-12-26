@@ -8,10 +8,11 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, get_now
+from app.api.deps import SESSION_COOKIE_NAME, get_current_user, get_now
+from app.config import get_settings
 from app.api.schemas import (
     AddToCartRequest,
     CancelOrderRequest,
@@ -58,9 +59,26 @@ def _serialize_user_profile(user: User, profile: Profile) -> dict[str, Any]:
 # ---------------------------------------------------------------------------------------------
 # Auth & eval token
 # ---------------------------------------------------------------------------------------------
+def _set_session_cookie(response: Response, request: Request, token: str) -> None:
+    cfg = get_settings()
+    secure = cfg.cookie_secure or request.url.scheme == "https"
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        secure=secure,
+        path="/",
+        max_age=cfg.session_token_ttl_days * 86400,
+    )
+
+
 @router.post("/auth/signup", status_code=201)
 async def signup_route(
     body: SignupRequest,
+    request: Request,
+    response: Response,
+    x_twiggy_client: str | None = Header(default=None),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> dict[str, Any]:
@@ -78,12 +96,19 @@ async def signup_route(
         lng=body.lng,
         now=now,
     )
-    return {"token": token, **_serialize_user_profile(user, profile)}
+    _set_session_cookie(response, request, token)
+    payload = _serialize_user_profile(user, profile)
+    if x_twiggy_client != "browser":
+        payload["token"] = token
+    return payload
 
 
 @router.post("/auth/login")
 async def login_route(
     body: LoginRequest,
+    request: Request,
+    response: Response,
+    x_twiggy_client: str | None = Header(default=None),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> dict[str, Any]:
@@ -93,16 +118,22 @@ async def login_route(
         password=body.password,
         now=now,
     )
-    return {"token": token, **_serialize_user_profile(user, profile)}
+    _set_session_cookie(response, request, token)
+    payload = _serialize_user_profile(user, profile)
+    if x_twiggy_client != "browser":
+        payload["token"] = token
+    return payload
 
 
 @router.post("/auth/logout")
 async def logout_route(
+    response: Response,
     current: AuthenticatedUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> dict[str, str]:
     await auth_svc.logout(session, token_id=current.token_id, now=now)
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
     return {"status": "logged_out"}
 
 

@@ -1,17 +1,22 @@
-"""FastAPI application entrypoint, serving REST (/api/*) and MCP Streamable HTTP (/mcp)."""
+"""FastAPI application entrypoint, serving REST (/api/*), MCP (/mcp), and Genie UI (/)."""
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.routing import Route
 
+from app.agent.graph import SessionStore
+from app.api.chat_routes import chat_router
 from app.api.deps import get_now
 from app.api.routes import router as api_router
 from app.config import Settings, get_settings
@@ -23,6 +28,8 @@ from app.mcp_server.server import (
     create_mcp_server,
 )
 
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
 
 def create_app(
     *,
@@ -30,6 +37,7 @@ def create_app(
     session_factory_provider: Callable[[], async_sessionmaker[AsyncSession]] | None = None,
     clock_provider: Callable[[], datetime] | None = None,
     manage_engine_lifecycle: bool = True,
+    llm_override: Any = None,
 ) -> FastAPI:
     cfg = settings or get_settings()
     sf_provider = session_factory_provider or get_sessionmaker
@@ -61,7 +69,12 @@ def create_app(
             if manage_engine_lifecycle:
                 await dispose_engine()
 
-    app = FastAPI(title="Twiggy Genie", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="Twiggy Genie", version="0.5.0", lifespan=lifespan)
+    app.state.settings = cfg
+    app.state.session_store = SessionStore()
+    app.state.session_factory_provider = sf_provider
+    app.state.clock_provider = clk_provider
+    app.state.llm_override = llm_override
 
     if session_factory_provider is not None:
         async def _override_session():
@@ -86,8 +99,26 @@ def create_app(
         return {"status": "ok"}
 
     app.include_router(api_router)
+    app.include_router(chat_router)
     # Attach /mcp directly as an ASGI route so POST /mcp never triggers a 307 trailing-slash redirect.
     app.router.routes.append(Route("/mcp", endpoint=mcp_asgi, methods=["GET", "POST", "DELETE"]))
+
+    # Serve built React + Vite frontend when present (built into app/static).
+    if STATIC_DIR.is_dir():
+        assets_dir = STATIC_DIR / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        async def _spa_fallback(full_path: str):
+            candidate = STATIC_DIR / full_path
+            if full_path and candidate.is_file() and STATIC_DIR in candidate.resolve().parents:
+                return FileResponse(candidate)
+            index = STATIC_DIR / "index.html"
+            if index.is_file():
+                return FileResponse(index)
+            return JSONResponse({"error": {"code": "NOT_FOUND", "message": "Not found"}}, status_code=404)
+
     return app
 
 

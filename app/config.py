@@ -37,9 +37,17 @@ class Settings(BaseSettings):
 
     # MCP Streamable HTTP Host/Origin validation (comma-separated, or "*" to disable that check).
     # RENDER_EXTERNAL_HOSTNAME is automatically added if present in the environment.
-    mcp_allowed_hosts: str = "127.0.0.1:*,localhost:*,[::1]:*,test,testserver"
+    mcp_allowed_hosts: str = "127.0.0.1,127.0.0.1:*,localhost,localhost:*,[::1]:*,test,testserver"
     mcp_allowed_origins: str = "http://127.0.0.1:*,http://localhost:*,http://[::1]:*"
     render_external_hostname: str | None = None
+
+    # Genie LLM configuration (never exposed to browser or logs).
+    gemini_api_key: str | None = None
+    llm_model: str = "gemini-3.5-flash-lite"
+    llm_timeout_seconds: float = 45.0
+    llm_temperature: float = 0.0
+    mcp_internal_url: str | None = None
+    cookie_secure: bool = False
 
     @property
     def async_database_url(self) -> str:

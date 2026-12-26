@@ -103,6 +103,29 @@ returning MCP `isError=True` instead of crashing the server.
 would reject requests on Render (`421 Misdirected Request`). `build_transport_security()` reads
 `MCP_ALLOWED_HOSTS` / `MCP_ALLOWED_ORIGINS` and automatically includes `RENDER_EXTERNAL_HOSTNAME`.
 
+## Genie agent and UI (phase 5)
+
+**Genie calls the real `/mcp` endpoint via Streamable HTTP.** `app/agent/mcp_bridge.py` connects
+to `/mcp` over ASGI (`ASGITransport(app=app)`) using the signed-in user's bearer token, so Genie
+exercises the exact same MCP transport, auth middleware, typed schemas, and service layer as
+external clients.
+
+**Confirmation gates and request `max_total` live in server code, not prompts.**
+`app/agent/gates.py` tracks per-conversation `turn_index`, `latest_preview_id`,
+`reconfirmation_id`, and `stated_max_total`:
+- `place_order` is blocked with `CONFIRMATION_REQUIRED` unless a new user turn arrived after the
+  latest preview (or after `needs_reconfirmation`) and `is_pure_yes()` accepts it. Edits like
+  `"yes but make it two"` are rejected as non-confirmations.
+- A user-stated cap (`"under 300"`) is parsed in Python and injected into `preview_order`; the LLM
+  cannot drop or raise it unless the user explicitly removes the limit.
+
+**No tokens or API keys in browser JS.** Browser signup/login (`X-Twiggy-Client: browser`) sets an
+`HttpOnly; SameSite=Lax` cookie (`twiggy_session`) and omits `token` from the JSON response.
+`GEMINI_API_KEY` stays strictly server-side; `max_retries=0` prevents blind retries on `place_order`.
+Default model is `gemini-3.5-flash-lite` (configurable via `LLM_MODEL`), chosen after probing the
+live key: `gemini-2.5-flash` returned `404 NOT_FOUND` (deprecated) and `gemini-3.5-flash` timed out
+on free tier, while `gemini-3.5-flash-lite` responded fast with reliable tool calling.
+
 ## Eval failures and fixes
 
 _(filled in during phase 6)_

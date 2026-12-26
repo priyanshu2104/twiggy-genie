@@ -40,6 +40,7 @@ class AuthenticatedUser:
     user: User
     profile: Profile
     token_id: uuid.UUID
+    raw_token: str = ""
 
 
 async def _issue_token(
@@ -282,7 +283,7 @@ async def authenticate_token(
     if user is None or user.profile is None:
         raise AuthError("User account not found.")
 
-    return AuthenticatedUser(user=user, profile=user.profile, token_id=token_row.id)
+    return AuthenticatedUser(user=user, profile=user.profile, token_id=token_row.id, raw_token=raw_token)
 
 
 _UNSET = object()

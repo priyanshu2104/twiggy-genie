@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from fastapi import Depends, Header
+from fastapi import Cookie, Depends, Header
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
 from app.domain.errors import AuthError
 from app.services.auth import AuthenticatedUser, authenticate_token
+
+SESSION_COOKIE_NAME = "twiggy_session"
 
 
 def get_now() -> datetime:
@@ -27,8 +29,14 @@ def extract_bearer(authorization: str | None) -> str:
 
 async def get_current_user(
     authorization: str | None = Header(default=None),
+    session_cookie: str | None = Cookie(default=None, alias=SESSION_COOKIE_NAME),
     session: AsyncSession = Depends(get_session),
     now: datetime = Depends(get_now),
 ) -> AuthenticatedUser:
-    raw = extract_bearer(authorization)
+    if authorization:
+        raw = extract_bearer(authorization)
+    elif session_cookie:
+        raw = session_cookie.strip()
+    else:
+        raise AuthError("Missing Authorization header.")
     return await authenticate_token(session, raw, now=now)

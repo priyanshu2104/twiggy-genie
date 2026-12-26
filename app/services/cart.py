@@ -161,17 +161,18 @@ async def add_to_cart(
 
     cart = await _get_or_create_cart(session, profile.user_id)
 
-    # 3. Single-restaurant cart enforcement.
-    if cart.restaurant_id is not None and cart.restaurant_id != restaurant.id and cart.items:
-        if not replace_cart:
-            raise ConflictError(
-                f"Your cart already has items from restaurant {cart.restaurant_id}. "
-                "Clear your cart or pass replace_cart=true to switch restaurants.",
-                code="DIFFERENT_RESTAURANT",
-                details={"current_restaurant_id": cart.restaurant_id, "new_restaurant_id": restaurant.id},
-            )
+    # 3. Single-restaurant cart enforcement (and explicit replace_cart clears even same restaurant,
+    #    supporting dish swaps via the 8-tool MCP surface).
+    if replace_cart and cart.items:
         cart.items.clear()
         await session.flush()
+    elif cart.restaurant_id is not None and cart.restaurant_id != restaurant.id and cart.items:
+        raise ConflictError(
+            f"Your cart already has items from restaurant {cart.restaurant_id}. "
+            "Clear your cart or pass replace_cart=true to switch restaurants.",
+            code="DIFFERENT_RESTAURANT",
+            details={"current_restaurant_id": cart.restaurant_id, "new_restaurant_id": restaurant.id},
+        )
 
     cart.restaurant_id = restaurant.id
     existing = next((ci for ci in cart.items if ci.dish_id == dish.id), None)
