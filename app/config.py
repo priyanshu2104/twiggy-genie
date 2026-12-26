@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     session_token_ttl_days: int = 7
     eval_token_ttl_days: int = 30
 
+    # MCP Streamable HTTP Host/Origin validation (comma-separated, or "*" to disable that check).
+    # RENDER_EXTERNAL_HOSTNAME is automatically added if present in the environment.
+    mcp_allowed_hosts: str = "127.0.0.1:*,localhost:*,[::1]:*,test,testserver"
+    mcp_allowed_origins: str = "http://127.0.0.1:*,http://localhost:*,http://[::1]:*"
+    render_external_hostname: str | None = None
+
     @property
     def async_database_url(self) -> str:
         return to_async_url(self.database_url)

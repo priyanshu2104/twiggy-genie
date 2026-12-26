@@ -41,9 +41,9 @@ that layer, so no entry point can skip one.
 
 ## Phases (each ends with tests → results shown → commit → wait for OK)
 
-1. **Plan, schema, seeding** ← this commit
-2. Auth (signup/login/opaque bearer tokens, `/api/eval/token`) and commerce REST API
-3. MCP server at `/mcp` (official Python SDK, Streamable HTTP), verified with MCP Inspector
+1. ~~Plan, schema, seeding~~ (done)
+2. ~~Auth (signup/login/opaque bearer tokens, `/api/eval/token`) and commerce REST API~~ (done)
+3. ~~MCP server at `/mcp` (official Python SDK, Streamable HTTP), verified with MCP Inspector~~ (done)
 4. Guardrail test suite: allergen, diet, budget, injection, expired/reused confirmation, cross-user
 5. LangGraph agent + React UI (signup, login, profile, streaming chat, tool trace, live cart)
 6. Eval script over ≥ 25 intents: task success, violations, avg tool calls, latency, cost

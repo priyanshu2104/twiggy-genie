@@ -81,6 +81,28 @@ in `place_order`. The ₹2,000 high-value reconfirmation rule still applies inde
 function accepts `now`, making IST opening hours, confirmation expiry, and the 5-stage order
 lifecycle simulator deterministically testable without monkeypatching `datetime`.
 
+## MCP server (phase 3)
+
+**Official MCP Python SDK 2.x (`MCPServer`) mounted directly at `/mcp`.** Mounted via a Starlette
+`Route("/mcp", ...)` rather than `app.mount("/mcp", ...)` so `POST /mcp` is handled directly with
+no `307` trailing-slash redirect (which causes some HTTP MCP clients to drop `Authorization`).
+`mcp_server.session_manager.run()` runs inside FastAPI's `lifespan`.
+
+**Bearer auth at the ASGI boundary + fresh profile lookup per tool call.** `BearerAuthMCPApp`
+validates `Authorization: Bearer <token>` before handing off to MCP, returning `401` with
+`WWW-Authenticate: Bearer realm="mcp"` on missing/invalid/expired/revoked tokens. Each tool then
+reads the token from `ctx.headers` (never a tool argument) and loads the user's latest DB profile
+so mid-session diet/allergen/budget changes take effect immediately.
+
+**Typed input and output schemas + structured tool errors.** All 8 tools use Pydantic return
+models (`structured_output=True`), exposing both `inputSchema` and `outputSchema`. Rule failures
+(`AppError`) raise `ToolError` with a JSON `{"error": {"code", "message", "details"}}` payload,
+returning MCP `isError=True` instead of crashing the server.
+
+**Configurable Host/Origin DNS-rebinding protection.** The SDK's default localhost-only allowlist
+would reject requests on Render (`421 Misdirected Request`). `build_transport_security()` reads
+`MCP_ALLOWED_HOSTS` / `MCP_ALLOWED_ORIGINS` and automatically includes `RENDER_EXTERNAL_HOSTNAME`.
+
 ## Eval failures and fixes
 
 _(filled in during phase 6)_

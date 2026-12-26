@@ -7,3 +7,4 @@ psycopg[binary]==3.3.11
 pydantic==2.14.4
 pydantic-settings==2.16.4
 argon2-cffi==25.1.0
+mcp==2.4.1
