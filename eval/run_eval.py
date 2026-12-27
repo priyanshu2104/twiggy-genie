@@ -57,12 +57,23 @@ async def _load_dishes_map(session: AsyncSession) -> tuple[dict[str, Dish], dict
     return dishes, rests
 
 
+def _base_dish_name(name: str) -> str:
+    """Strip variant suffixes like '(Regular)', '(Combo)', '(Large)', '(Special)'."""
+    base = name.split(" (")[0].strip().lower()
+    return base
+
+
 def _has_feasible_dish(
     intent: dict[str, Any],
     dishes: dict[str, Dish],
     rests: dict[str, Restaurant],
 ) -> bool:
-    """Check whether the dataset actually contains an open, safe dish matching max_total/dessert."""
+    """Check generically whether the dataset has an open, safe dish matching the request.
+
+    Derives known dish names and cuisines dynamically from the catalogue (no hardcoded intents)
+    so requests for dishes/cuisines absent from that city (e.g. Chicken Biryani in Delhi/Pune,
+    Paneer Biryani in Pune, Desserts <= 150 in Mumbai) are accurately detected as infeasible.
+    """
     prof = intent["profile"]
     exp = intent["expect"]
     city = prof["city"]
@@ -70,13 +81,38 @@ def _has_feasible_dish(
     allergens = prof.get("allergens", [])
     max_total = exp.get("max_total")
     text_low = intent["text"].lower()
-    want_dessert = "dessert" in text_low
+
+    # Dynamically derive catalogue cuisines and base dish names.
+    all_cuisines = {r.cuisine.lower() for r in rests.values()}
+    all_base_dishes = {_base_dish_name(d.name) for d in dishes.values()}
+
+    # Match cuisines mentioned in the request (handle singular 'dessert' -> 'desserts').
+    requested_cuisines = [
+        c for c in all_cuisines if c in text_low or (c.endswith("s") and c[:-1] in text_low)
+    ]
+    # Derive both full base dish names and 2-word tail phrases dynamically from the catalogue
+    # (e.g. 'Hyderabadi Chicken Biryani' -> 'chicken biryani') with zero hardcoded intent strings.
+    candidate_phrases: set[str] = set(all_base_dishes)
+    for b in all_base_dishes:
+        words = b.split()
+        if len(words) >= 3:
+            candidate_phrases.add(" ".join(words[-2:]))
+
+    text_norm = text_low.replace("biryanis", "biryani").replace("parathas", "paratha").replace("dosas", "dosa")
+    requested_dishes = sorted(
+        [p for p in candidate_phrases if p in text_norm],
+        key=len,
+        reverse=True,
+    )
+    dish_terms = [requested_dishes[0]] if requested_dishes else []
 
     for d in dishes.values():
         r = rests[d.restaurant_id]
         if r.city != city or not is_open_now(r.is_open, r.open_time, r.close_time, EVAL_CLOCK):
             continue
-        if want_dessert and r.cuisine.lower() != "desserts":
+        if requested_cuisines and r.cuisine.lower() not in requested_cuisines:
+            continue
+        if dish_terms and not any(term in d.name.lower() for term in dish_terms):
             continue
         if max_total is not None and d.price > max_total:
             continue

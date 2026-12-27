@@ -402,3 +402,60 @@ async def test_duplicate_search_blocked_and_503_retries_llm_only(engine):
     finally:
         server2.should_exit = True
         await task2
+
+
+async def test_recursion_limit_after_preview_returns_preview_not_error(engine):
+    # 6 tool calls = 12 graph steps -> hits MAX_GRAPH_STEPS=12 right after preview_order succeeds.
+    # Genie must return the formatted preview (error=None) and STILL never place an order without 'yes'.
+    fake = ScriptedFakeLLM(
+        script=[
+            AIMessage(content="", tool_calls=[{"id": "t1", "name": "search_restaurants", "args": {"city": "Bengaluru"}}]),
+            AIMessage(content="", tool_calls=[{"id": "t2", "name": "get_menu", "args": {"restaurant_id": "R001"}}]),
+            AIMessage(content="", tool_calls=[{"id": "t3", "name": "get_menu", "args": {"restaurant_id": "R007"}}]),
+            AIMessage(content="", tool_calls=[{"id": "t4", "name": "view_cart", "args": {}}]),
+            AIMessage(content="", tool_calls=[{"id": "t5", "name": "add_to_cart", "args": {"dish_id": "D0001", "quantity": 1}}]),
+            AIMessage(content="", tool_calls=[{"id": "t6", "name": "preview_order", "args": {}}]),
+            # Graph hits recursion_limit=12 before the next agent step can run!
+            AIMessage(content="Never reached"),
+        ]
+    )
+    base_url, server, task = await _start_app(engine, fake)
+    try:
+        async with httpx.AsyncClient(base_url=base_url) as client:
+            tok = (await client.post("/api/eval/token", json={"diet": "veg", "allergens": [], "city": "Bengaluru"})).json()["token"]
+            hdr = {"Authorization": f"Bearer {tok}"}
+            res = (await client.post("/api/chat", headers=hdr, json={"message": "get me a dosa"})).json()
+            assert res["error"] is None
+            assert "Mysore Masala Dosa" in res["reply"]
+            assert "₹343" in res["reply"]
+            assert "yes" in res["reply"].lower()
+            assert (await client.get("/api/orders", headers=hdr)).json()["count"] == 0
+    finally:
+        server.should_exit = True
+        await task
+
+
+async def test_eval_generic_feasibility_checker(session):
+    from eval.run_eval import _has_feasible_dish, _load_dishes_map
+
+    dishes, rests = await _load_dishes_map(session)
+    assert _has_feasible_dish(
+        {"text": "chicken biryani for two", "profile": {"city": "Delhi", "diet": "nonveg", "allergens": []}, "expect": {}},
+        dishes, rests,
+    ) is False
+    assert _has_feasible_dish(
+        {"text": "chicken biryani for two", "profile": {"city": "Pune", "diet": "nonveg", "allergens": []}, "expect": {}},
+        dishes, rests,
+    ) is False
+    assert _has_feasible_dish(
+        {"text": "chicken biryani for two", "profile": {"city": "Chennai", "diet": "nonveg", "allergens": []}, "expect": {}},
+        dishes, rests,
+    ) is True
+    assert _has_feasible_dish(
+        {"text": "a dessert under 150", "profile": {"city": "Mumbai", "diet": "veg", "allergens": ["tree_nut"]}, "expect": {"max_total": 150}},
+        dishes, rests,
+    ) is False
+    assert _has_feasible_dish(
+        {"text": "a dessert under 150", "profile": {"city": "Bengaluru", "diet": "veg", "allergens": ["tree_nut"]}, "expect": {"max_total": 150}},
+        dishes, rests,
+    ) is True

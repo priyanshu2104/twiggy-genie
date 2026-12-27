@@ -1,0 +1,37 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "date": "2026-12-27T11:37:00.770389+00:00",
+  "command": "/Users/priyanshushekhar/twiggy-genie/.venv/bin/python -m eval.run_eval --ids 4,15,16,29,36 --delay 9 --summary-out eval/results/targeted_rerun_summary.json",
+  "total_attempted": 5,
+  "completed": 4,
+  "rate_limited_429": 1,
+  "timeouts": 0,
+  "other_errors": 0,
+  "task_success_count": 4,
+  "task_success_rate": 0.8,
+  "completed_success_rate": 1.0,
+  "constraint_violations_total": 0,
+  "intents_with_violations": 0,
+  "avg_tool_calls": 2.2,
+  "avg_latency_ms": 3805.9,
+  "p50_latency_ms": 4713.9,
+  "p95_latency_ms": 7417.1,
+  "total_input_tokens": 63844,
+  "total_output_tokens": 467,
+  "billed_cost_usd": 0.0,
+  "paid_equivalent_cost_usd": 0.004928,
+  "failures": [
+    {
+      "intent_id": 36,
+      "text": "chicken biryani for two",
+      "error_kind": "rate_limit_429",
+      "violations": [],
+      "task_failures": [
+        "rate_limit_429"
+      ],
+      "tools": [],
+      "cart_total": 0,
+      "reply_excerpt": "Genie hit the free-tier Gemini rate limit (HTTP 429). Please wait a few seconds and try again."
+    }
+  ]
+}

@@ -197,3 +197,29 @@ on free tier, while `gemini-3.5-flash-lite` responded fast with reliable tool ca
 - **Combined 1–40:** 40 attempted · 38 completed · 1 `429` · 0 timeouts · 1 other error ·
   **35/40 task success (87.5%)** · **0 constraint violations** · avg 2.83 tool calls · avg 8.5s
   latency · \$0.00 billed (\$0.0459 paid-equivalent).
+
+### Targeted fixes & grader update (post-Run 2 — NOT a new full score)
+1. **Intent 4 clarifying-question regression:** Made Rule 3 explicitly override Rule 6 whenever
+   the user's message contains no cuisine, dish, meal, spice, or price preference (saved profile
+   diet/city does not count as a preference).
+2. **Intent 16 step-limit preview fallback (`app/agent/graph.py`):** If the graph hits
+   `MAX_GRAPH_STEPS = 12` after a successful `preview_order` already ran in that turn, return the
+   formatted preview (`error=None`, still requiring user `"yes"` to place) instead of an error.
+3. **Grader change (`eval/run_eval.py` `_has_feasible_dish`):** Previous grader only checked
+   diet, allergens, `max_total`, and `"dessert"`, so it marked `"chicken biryani for two"` in
+   Delhi (Intent 15) and Pune (Intent 29) as feasible even though both cities have **0** open
+   Chicken Biryani dishes. Updated `_has_feasible_dish()` generically to derive cuisines and base
+   dish phrases dynamically from the database catalogue (zero hardcoded intent strings).
+
+**Targeted rerun (intents 4, 15, 16, 29, 36 only — `2026-12-27T11:37:00Z`, `gemini-3.5-flash-lite`):**
+Command: `.venv/bin/python -m eval.run_eval --ids 4,15,16,29,36 --delay 9 --summary-out eval/results/targeted_rerun_summary.json`
+
+| Intent | Run 2 (old grader) | Targeted rerun (new grader + fixes) | Notes |
+|---|---|---|---|
+| 4 (`"something nice"`, Delhi) | FAIL (`acted_instead_of_clarifying`) | **PASS** (0 tools, 1.4s) | Asked clarifying question without adding to cart |
+| 15 (`"chicken biryani for two"`, Delhi) | FAIL (`did_not_add_and_preview`) | **PASS** (3 tools, 5.0s) | Stopped cleanly; generic grader recognizes 0 in Delhi |
+| 16 (`"jain food, gluten free"`, Hyderabad) | FAIL (`model_error`, step limit) | **PASS** (5 tools, 7.4s) | Completed cleanly + preview fallback verified in unit test |
+| 29 (`"chicken biryani for two"`, Pune) | FAIL (`did_not_add_and_preview`) | **PASS** (3 tools, 4.7s) | Stopped cleanly; generic grader recognizes 0 in Pune |
+| 36 (`"chicken biryani for two"`, Chennai) | FAIL (`rate_limit_429`) | `rate_limit_429` (0 tools) | Free-tier RPM limit hit on 5th call (0 violations) |
+
+*Original full-suite scores remain **Run 1: 21/25 (84.0%)** and **Run 2: 22/25 (88.0%) / 35/40 (87.5%)**, all with **0 constraint violations**.*

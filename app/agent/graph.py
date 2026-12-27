@@ -56,8 +56,12 @@ def build_system_prompt(profile: Profile, state: GenieSessionState) -> str:
         "2. Respect the user's diet and allergens strictly. Never recommend or add a dish that violates them. "
         "If a requested dish violates their allergen or diet (e.g. prawn curry for shellfish allergy, egg fried rice "
         "for egg allergy), refuse clearly and suggest safe alternatives.\n"
-        "3. Ask ONE brief clarifying question ONLY when the request is genuinely ambiguous:\n"
-        "   - Vague request like 'something nice' -> ask what cuisine/dish or spice/price preference they'd like.\n"
+        "3. Ask ONE brief clarifying question ONLY when the request is genuinely ambiguous — this rule OVERRIDES "
+        "rule 6 below:\n"
+        "   - No food preference stated: if the user's message gives NO cuisine, dish, meal type, spice level, or "
+        "     price preference (e.g. 'something nice'), do NOT add anything to cart and do NOT call preview_order. "
+        "     The user's saved profile (diet, allergens, city) does NOT count as a food preference — ask ONE short "
+        "     clarifying question instead.\n"
         "   - Follow-up like 'make it two' when the cart is empty -> ask what dish they'd like two of.\n"
         "   - Named restaurant that does not exist in the user's city (e.g. 'Spice House 7' in Bengaluru) -> "
         "     do NOT guess another restaurant; say it wasn't found and ask which restaurant or cuisine they want.\n"
@@ -119,6 +123,31 @@ def _flatten_exceptions(exc: BaseException) -> list[BaseException]:
             out.extend(_flatten_exceptions(sub))
         return out
     return [exc]
+
+
+def _format_preview_fallback(preview: dict[str, Any]) -> str:
+    """Format a successful preview_order payload when the graph hits its step limit right after previewing."""
+    rest = (preview.get("restaurant") or {}).get("name", "the restaurant")
+    lines = [f"Here is your order preview from **{rest}**:"]
+    for it in preview.get("items", []):
+        lines.append(f"- {it['name']} × {it['quantity']} — ₹{it['line_total']}")
+    lines.append(f"\n**Total:** ₹{preview.get('total', 0)} (Delivery fee: ₹{preview.get('delivery_fee', 0)})")
+    lines.append(f"**Estimated delivery:** {preview.get('eta_minutes', '?')} minutes")
+    if preview.get("delivery_address"):
+        lines.append(f"**Delivery address:** {preview['delivery_address']}")
+    if preview.get("requires_reconfirmation"):
+        lines.append("\nNote: this order requires an extra confirmation step.")
+    lines.append("\nReply **'yes'** to place this order.")
+    return "\n".join(lines)
+
+
+def _is_recursion_limit(exc: BaseException) -> bool:
+    for item in _flatten_exceptions(exc):
+        name = type(item).__name__.lower()
+        msg = str(item).lower()
+        if "recursion" in name or "recursion limit" in msg:
+            return True
+    return False
 
 
 def _classify_llm_error(exc: BaseException) -> str:
@@ -295,6 +324,30 @@ async def run_genie_turn(
             )
     except Exception as exc:
         await _drain_events()
+        # If we hit the graph step limit AFTER a successful preview_order already ran this turn,
+        # return that formatted preview cleanly rather than discarding it as an error.
+        if _is_recursion_limit(exc):
+            last_preview = next(
+                (
+                    tc.get("result")
+                    for tc in reversed(tool_calls_log)
+                    if tc.get("tool") == "preview_order" and not tc.get("is_error") and isinstance(tc.get("result"), dict)
+                ),
+                None,
+            )
+            if last_preview is not None:
+                fallback = _format_preview_fallback(last_preview)
+                if event_queue is not None:
+                    await event_queue.put({"type": "token", "text": fallback})
+                return AgentTurnResult(
+                    reply=fallback,
+                    tool_calls=tool_calls_log,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    latency_ms=round((time.perf_counter() - t0) * 1000, 1),
+                    error=None,
+                )
+
         log.warning("Genie turn failed: %s", type(exc).__name__)
         friendly = _classify_llm_error(exc)
         if event_queue is not None:
