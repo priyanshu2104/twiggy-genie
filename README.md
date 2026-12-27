@@ -146,6 +146,8 @@ Current suite: **122 tests passing** (unit, real-Postgres migrations/seeding, RE
 
 All eval runs execute end-to-end against Genie over `/mcp` with a fresh user per intent and grade strictly from **database state and tool calls** (never from Genie's prose wording). Full failure analyses and fixes are recorded in [DECISIONS.md](DECISIONS.md).
 
+**Headline (honest framing):** **40/40 on the sample intents with the revised grader, after fixes; first baseline was 21/25 with the original grader** (0 constraint violations across all runs). This is not proof of perfection — the agent and grader were iterated on after observing failures on these same sample intents, and several intents repeat across cities.
+
 > **Grader change note:** After Run 2, `_has_feasible_dish()` in [eval/run_eval.py](eval/run_eval.py) was updated generically (deriving dish/cuisine terms dynamically from the DB catalogue, zero hardcoded intents) because the earlier grader marked `"chicken biryani for two"` in Delhi (Intent 15) and Pune (Intent 29) as feasible even though both cities have **0** open Chicken Biryani dishes in the dataset. Earlier Run 1 and Run 2 scores are preserved unchanged below.
 
 | Run | Date (UTC) | Model | Grader | Attempted | Completed | 429s | Timeouts | Other Err | Task Success | Constraint Violations | Avg Tools | Avg Latency (p50 / p95) | Tokens (in / out) | Cost (billed / paid-equiv) |

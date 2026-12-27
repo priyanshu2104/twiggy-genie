@@ -225,6 +225,10 @@ Command: `.venv/bin/python -m eval.run_eval --ids 4,15,16,29,36 --delay 9 --summ
 *Original full-suite scores remain **Run 1: 21/25 (84.0%)** and **Run 2: 22/25 (88.0%) / 35/40 (87.5%)**, all with **0 constraint violations**.*
 
 ### Eval Run 3 (all 40 intents on final code, updated generic-feasibility grader v2)
+- **Honest summary:** 40/40 on the sample intents with the revised grader, after fixes; first baseline
+  was 21/25 with the original grader. Not proof of perfection: fixes and the generic feasibility
+  grader update were made after inspecting failures on these same sample intents (several of which
+  repeat across cities).
 - **Model:** `gemini-3.5-flash-lite`
 - **Date:** `2026-12-27T13:08:31Z`
 - **Command:** `.venv/bin/python -m eval.run_eval --count 40 --delay 10 --summary-out eval/results/run3_summary.json`
