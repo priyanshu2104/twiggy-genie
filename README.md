@@ -22,8 +22,15 @@ Order food safely from any MCP-capable AI assistant or from Twiggy's own streami
 
 ---
 
-## Quick Start: Get a Test Bearer Token
+## Quick Start: Test Logins & Bearer Token
 
+### Web UI Demo Login (live on Render)
+You can sign up for a fresh account on https://twiggy-genie-ebqa.onrender.com or log in with the pre-created demo account:
+- **Email:** `demo@twiggy.app`
+- **Password:** `DemoUser123!`
+- **Profile:** Bengaluru · `veg` · allergens: `["peanut"]` · budget: `₹500`
+
+### Programmatic / Automated Test Bearer Token
 Automated tests and MCP clients can provision a fresh, isolated user via `POST /api/eval/token`:
 
 ```bash
@@ -162,11 +169,29 @@ Raw JSONL traces and summary JSON files are stored in `eval/results/`.
 
 ---
 
-## Features Implemented
+## Feature Status
 
-- **Mandatory (M1–M6):** Auth & profile (signup/login/logout, nullable budget, `POST /api/eval/token`), Commerce API (filters, haversine+prep ETA, IST open/overnight hours, timestamp-driven 5-stage order lifecycle), MCP Streamable HTTP server (`/mcp`, 8 typed tools, bearer auth, configurable Host/Origin validation), LangGraph Genie agent over `/mcp`, code-enforced guardrails, reproducible 40-intent eval suite.
-- **Good to have:** Streaming chat with live expandable tool-call trace (G1) and live SSE order tracking pushed into the UI via `GET /api/orders/{order_id}/stream` (G3).
-- **Bonus:** Hinglish support — understands Hindi-in-Latin-script requests, price caps (`"300 ke andar"`), edits (`"do kar do"`), and confirmations (`"haan order kar do"`), and replies in Hinglish only when the user writes in Hinglish.
+| Requirement | Status | Notes |
+|---|---|---|
+| **M1** Auth & profile (signup/login, address, diet, allergens, budget, isolation) | **Working** | Tested in `test_api_auth.py` and live incognito browser; nullable budget (no synthetic 500 default); `HttpOnly` session cookies for browser + Bearer tokens for API/MCP. |
+| **M2** Commerce API (filters, ETA, menus, carts, 5-stage lifecycle, closed-restaurant IST rules) | **Working** | Tested in `test_api_commerce.py`, `test_hours.py`, `test_lifecycle.py`; status computed purely from timestamps (survives restarts). |
+| **M3** MCP server (`/mcp`, Streamable HTTP, 8 typed tools, per-user auth, confirmation ID) | **Working** | Verified with MCP Inspector CLI, Antigravity live `/mcp`, and `test_mcp.py`. |
+| **M4** Genie agent (natural language over `/mcp`, multi-turn edits, clarifying question, preview + yes) | **Working** | Verified with fake-LLM tests, live transcripts, 3-item cart swap, and live incognito smoke test. |
+| **M5** Guardrails in code (allergens, diet, >₹2,000 & over-budget reconfirmation, prompt-injection defence) | **Working** | Tested in `test_guardrails_adversarial.py` (concurrent race, post-preview mutations, all 4 diets & 7 allergens, untracked allergens, deep injection scan). |
+| **M6** Evals (≥25 intents, task success, violations, tool calls, latency, cost) | **Working** | Reproducible script `eval/run_eval.py` with pacing and `--resume`; Run 1 (25), Run 2 (40), Run 3 (40) recorded above and in `DECISIONS.md`. |
+| **G1** Streaming replies with readable tool-call trace | **Working** | SSE `POST /api/chat/stream` renders live expandable tool pills (args, status, duration, result). |
+| **G2** Preference memory from past orders | **Not implemented** | Planned as next step; not built in this version. |
+| **G3** Live order tracking pushed into the chat (SSE) | **Working** | `GET /api/orders/{order_id}/stream` pushes live status updates (`SIM_TIME_SCALE=10.0` on Render). |
+| **Bonus — Hinglish** | **Working** | Understands Hinglish requests, price caps (`"300 ke andar"`), edits, and confirmations (`"haan order kar do"`), replying in Hinglish only when the user writes in Hinglish. |
+| **Bonus — Voice / Group orders / Time-or-weather suggestions** | **Not implemented** | Focused on Hinglish as the single bonus feature. |
+
+---
+
+## AI Usage Log
+
+- **Antigravity (AI coding agent):** Generated the application code, database migrations, frontend UI, test suites, eval runner, and documentation across phased milestones, running tests and live checks after each phase.
+- **Claude chat:** Used by me for structuring prompts, reviewing design choices, and checking edge cases (such as two-step reconfirmation without a boolean flag, nullable budget semantics, and adversarial guardrail tests).
+- **My own work:** Provisioned and configured Neon Postgres (Singapore), the Gemini API key, the Render deployment secrets, and UptimeRobot monitoring; reviewed each phase's plan, test results, and eval failures before approving fixes; manually verified the live site in a private browser window (`sign up → order → "make it two" → "yes" → live tracking`) and verified the Antigravity MCP connection.
 
 ---
 

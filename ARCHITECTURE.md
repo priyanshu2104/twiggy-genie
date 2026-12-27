@@ -65,3 +65,13 @@ flowchart LR
 
 - **ETA (`app/domain/geo.py`):** `max(prep_minutes in cart) + max(1, ceil(haversine_km * 1.3 / 20 * 60))` (road factor `1.3`, rider speed `20 km/h`).
 - **Status Simulator (`app/domain/lifecycle.py`):** `PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED` (or `CANCELLED`, allowed only before `OUT_FOR_DELIVERY`). Computed purely from `placed_at` + time-scaled schedule durations (`SIM_TIME_SCALE=10.0` on Render for live demo tracking via SSE `GET /api/orders/{order_id}/stream`).
+
+## Key Trade-offs
+
+- **Single deployed service (FastAPI serving REST, `/mcp`, and built SPA) vs. separate microservices:** Eliminates CORS/cookie-domain complexity and fits Render's free tier cleanly, at the cost of coupling frontend and backend deploys into one Docker build.
+- **Two-step confirmation ID (`C1 → C2`) vs. a `second_confirmation` boolean flag:** Prevents a prompt-injected or eager LLM from setting `second_confirmation=true` on the first `place_order` call, at the cost of one extra confirmation row and round-trip on orders above ₹2,000 or over profile budget.
+- **Timestamp-computed order status vs. background worker / queue:** Zero background infrastructure and 100% restart-safe status progression, at the cost of not supporting external webhook-driven kitchen state changes.
+- **Seed-time description sanitisation (pattern-based) + structural isolation:** Prevents external MCP clients from seeing known injected instructions (`description_raw` kept for audit only); because regex filtering alone is bypassable by novel phrasing, safety still relies on structural code invariants (no address-mutating tool, server-checked confirmation IDs, code-enforced diet/allergen checks).
+- **In-memory `SessionStore` for Genie chat threads vs. DB-backed chat history:** Keeps Phase 5 fast and simple while keeping all commerce state (carts, confirmations, orders) durable in Neon Postgres; trade-off is that container restarts reset active chat threads.
+
+Full rationale and eval failure logs are recorded in [DECISIONS.md](DECISIONS.md).
