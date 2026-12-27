@@ -273,8 +273,9 @@ async def open_mcp_tools(
                     ),
                     _make_tool(
                         "add_to_cart",
-                        "Add a dish to the cart by dish_id and quantity. To swap one dish while keeping other cart items "
-                        "and quantities intact, pass remove_dish_id=<old_dish_id> (do NOT use replace_cart=true for swaps).",
+                        "Add `quantity` MORE of a dish to the cart (ADDITIVE: if 1 is already in cart and user says "
+                        "'make it two', pass quantity=1 — NOT 2 — or pass remove_dish_id=<same_dish_id>, quantity=2). "
+                        "To swap one dish while keeping other cart items intact, pass remove_dish_id=<old_dish_id>.",
                         AddToCartArgs,
                     ),
                     _make_tool("view_cart", "View the user's current cart, items, total, and ETA.", ViewCartArgs),

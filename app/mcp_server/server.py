@@ -251,7 +251,9 @@ def create_mcp_server(
     @mcp.tool(
         name="add_to_cart",
         description=(
-            "Add a dish (by dish_id, e.g. 'D0001') to the authenticated user's cart. "
+            "Add `quantity` MORE of a dish (by dish_id, e.g. 'D0001') to the authenticated user's cart. "
+            "NOTE: quantity is ADDITIVE (if 1 is already in cart and the user wants 2 total, pass quantity=1; "
+            "or pass remove_dish_id=<dish_id> with quantity=2 to set the exact quantity). "
             "To swap one dish in a multi-item cart without losing other items, pass remove_dish_id=<old_dish_id>. "
             "Server code enforces diet, allergen, open-restaurant (IST), and single-restaurant cart rules."
         ),
