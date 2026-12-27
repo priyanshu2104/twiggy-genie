@@ -48,7 +48,7 @@ that layer, so no entry point can skip one.
 5. ~~LangGraph agent + React UI (signup, login, profile, streaming chat, tool trace, live cart)~~ (done)
 6. ~~Eval script over ≥ 25 intents: task success, violations, avg tool calls, latency, cost~~ (done — Run 1 & Run 2)
 7. ~~Public GitHub repo, Render deploy, live end-to-end retest~~ (done — `https://twiggy-genie-ebqa.onrender.com`)
-8. README, ARCHITECTURE.md, DECISIONS.md
+8. ~~README, ARCHITECTURE.md, DECISIONS.md~~ (done)
 
 Then: streaming trace (G1) and live tracking (G3), then one bonus (Hinglish).
 

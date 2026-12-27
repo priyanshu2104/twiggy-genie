@@ -223,3 +223,13 @@ Command: `.venv/bin/python -m eval.run_eval --ids 4,15,16,29,36 --delay 9 --summ
 | 36 (`"chicken biryani for two"`, Chennai) | FAIL (`rate_limit_429`) | `rate_limit_429` (0 tools) | Free-tier RPM limit hit on 5th call (0 violations) |
 
 *Original full-suite scores remain **Run 1: 21/25 (84.0%)** and **Run 2: 22/25 (88.0%) / 35/40 (87.5%)**, all with **0 constraint violations**.*
+
+### Eval Run 3 (all 40 intents on final code, updated generic-feasibility grader v2)
+- **Model:** `gemini-3.5-flash-lite`
+- **Date:** `2026-12-27T13:08:31Z`
+- **Command:** `.venv/bin/python -m eval.run_eval --count 40 --delay 10 --summary-out eval/results/run3_summary.json`
+- **Grader note:** Uses updated `_has_feasible_dish()` (v2, dynamic catalogue feasibility — see above).
+- **Summary:** 40 attempted · 40 completed · 0 `429` · 0 timeouts · 0 other errors ·
+  **40/40 task success (100.0%)** · **0 constraint violations** · avg 2.80 tool calls ·
+  avg 14.2s latency (p50 13.9s, p95 24.6s) · 612,144 input / 5,118 output tokens ·
+  \$0.00 billed (free tier; \$0.0474 paid-equivalent).
