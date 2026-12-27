@@ -92,7 +92,7 @@ def create_app(
             content={"error": {"code": exc.code, "message": exc.message, "details": exc.details}},
         )
 
-    @app.get("/health")
+    @app.api_route("/health", methods=["GET", "HEAD"])
     async def health() -> dict[str, str]:
         async with sf_provider()() as session:
             await session.execute(text("SELECT 1"))
